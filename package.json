@@ -30,7 +30,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@omnirun/sdk": "^0.6.0",
+    "@omnirun/sdk": "^0.7.0",
     "commander": "^15.1.0"
   },
   "devDependencies": {
