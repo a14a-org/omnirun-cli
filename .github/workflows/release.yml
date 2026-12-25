@@ -5,38 +5,51 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      # Publishing uses npm trusted publishing: npm trusts this workflow file
+      # of this repository (set on the package's settings page), so there is
+      # no npm token. Provenance needs the same OIDC token.
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.21.0
-          registry-url: https://registry.npmjs.org
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - name: Check npm version
+        run: |
+          v=$(npm --version)
+          echo "npm $v"
+          if [ "$(printf '%s\n' 11.5.1 "$v" | sort -V | head -n1)" != 11.5.1 ]; then
+            npm install -g npm@11
+            npm --version
+          fi
 
-      - name: Validate build
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Test and build
         run: |
           npm run typecheck
+          npm test
           npm run build
 
       - name: Version or Publish
         uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
-          version: npm run version-packages
-          publish: npm run release
-          title: "chore: release @omnirun/cli"
-          commit: "chore: release @omnirun/cli"
+          version-script: npm run version-packages
+          publish-script: npm run release
+          pr-title: "chore: release @omnirun/cli"
+          commit-message: "chore: release @omnirun/cli"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
